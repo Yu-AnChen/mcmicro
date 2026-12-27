@@ -22,7 +22,7 @@ You will need to create a samplesheet with information about the samples you wou
 
 ### Samplesheet with one row per sample per cycle
 
-The `sample` identifier must be the same for multiple cycles of the same sample. All the files from the same sample will be run in a single run of ashlar in the cycle order that they appear in the samplesheet. If illumination correction is requested using basicpy, each cycle will be corrected separately.
+The `sample` identifier must be the same for multiple cycles of the same sample. All the files from the same sample will be run in a single run of ashlar in numeric `cycle_number` order. If illumination correction is requested using basicpy, each cycle will be corrected separately.
 
 ```csv title="samplesheet_cycle.csv"
 sample,cycle_number,image_tiles
@@ -148,8 +148,7 @@ Running with `--prelude` is recommended as a first run to ensure your sample/mar
 
 #### Illumination Correction
 
-Illumination correction can optionally be performed before registration. It is triggered by the `--illumination` flag which can currently only be followed by the option `basicpy`. We plan on supporting other modules for illumination correction in the future.
-When `basicpy` is selected the nf-core module basicpy is run on the input image(s). Basicpy is a python package for background and shading correction of optical microscopy images. More information about it can be found on the [basicpy nf-core module website](https://nf-co.re/modules/basicpy/).
+Use `--illumination basicpy` to estimate flat-field profiles separately for each cycle. ASHLAR applies the profiles to the raw tiles during mosaic assembly. To enable sampling, run multiple channels concurrently or reuse a saved profile pair, see [Orion illumination correction](orion-illumination.md).
 
 #### Registration
 
