@@ -40,25 +40,50 @@ A,2,/data/a2.pysed.ome.tif,,
 
 A partial pair fails in reuse mode. Check the instrument settings, field dimensions and channel identities and order before reusing any pair. Equal dimensions alone cannot establish compatibility. Without the reuse flag BaSiCPy refits every cycle. With no `--illumination`, explicit manual profiles still go to ASHLAR. Omit both profile columns for an uncorrected run.
 
-## Optional GPU evaluation
+## BaSiCPy GPU jobs
 
-The default CPU path retains the LSP BaSiCPy 1.2.0 image. The optional BaSiCPy 2.0.0 PyTorch image supports the native reader. Build it on the Docker host with `docker build -t orion-basicpy:2.0.0 containers/orion-basicpy`. Put the following override in `gpu.config`.
+`--basicpy_gpu_jobs N` limits how many independent cycles Nextflow can fit at once across all slides in **one run**. The default is **2**. Use a positive integer. Each GPU job fits one channel at a time. A single cycle still runs as one job, even for a 20-channel slide.
 
-```groovy
-process {
-    withName: BASICPY {
-        container = 'orion-basicpy:2.0.0'
-        maxForks = 1
-    }
-}
-```
+- `--basicpy_device cpu` remains the default. Only `--basicpy_workers` controls parallel channel fits within a CPU task. The GPU job limit leaves CPU scheduling unchanged.
+- `--basicpy_device gpu` requires a working GPU. `auto` also uses the job limit because Nextflow schedules tasks before the backend can detect a GPU, even if it falls back to CPU.
+- The limit applies per Nextflow run. It does not reserve GPU memory or coordinate separate launches. If you used the earlier `gpu.config`, remove the fixed `maxForks = 1` override or use the supplied config below.
+
+### Athena setup
+
+From the Orion checkout, build the optional BaSiCPy 2.0.0 PyTorch image once and confirm that Docker can see the RTX 3070. The local tag matches [the GPU config](../conf/athena-basicpy-gpu.config) and prevents Nextflow from adding its default registry. No registry server is needed.
 
 ```bash
-nextflow -c gpu.config run . -profile athena --input_cycle cycles.csv --outdir gpu \
-  --illumination basicpy --basicpy_reader tifffile --basicpy_device gpu --stop_after registration
+docker build -t 127.0.0.1/orion-basicpy:2.0.0 containers/orion-basicpy
+docker run --rm --gpus all 127.0.0.1/orion-basicpy:2.0.0 \
+  python -c 'import torch; print(torch.cuda.get_device_name(0))'
 ```
 
-Expose a CUDA-compatible GPU to Docker. Explicit `gpu` fails when the backend cannot access a GPU. `auto` allows CPU fallback. Each GPU task fits one channel at a time. Compare against the CPU reference before deployment. The PyTorch backend has been exercised on CPU only.
+### Benchmark 1, 2 and 3 jobs on Athena
+
+1. Use the same `cycles.csv` with at least three independent cycles to fit, ideally six similar single-cycle slides. Keep Cellpose and other GPU work idle. Run each trial separately. Use fresh output directories, omit `-resume` and leave profile reuse disabled.
+2. In a second terminal, monitor the 8 GB GPU during each trial. Stop the monitor with Ctrl+C afterward and change the log filename for the next trial.
+
+   ```bash
+   nvidia-smi --query-gpu=timestamp,memory.used,memory.total,utilization.gpu \
+     --format=csv -l 1 | tee gpu-1.csv
+   ```
+
+3. Start with `jobs=1`. Repeat with `jobs=2`, then `jobs=3` if memory permits. Keep the 128-tile cap, sampling seed and working size fixed. This command stops after registration, before segmentation.
+
+   ```bash
+   jobs=1
+   time nextflow -c conf/athena-basicpy-gpu.config run . -profile athena \
+     --input_cycle cycles.csv --outdir "athena-jobs-${jobs}" \
+     --illumination basicpy --basicpy_reader tifffile --basicpy_device gpu \
+     --basicpy_gpu_jobs "${jobs}" --basicpy_max_tiles 128 \
+     --basicpy_sampling stratified --basicpy_seed 0 --basicpy_working_size 128 \
+     --stop_after registration
+   ```
+
+4. Open each output directory's `pipeline_info/execution_timeline_*.html`. Check that the expected number of `BASICPY` tasks overlapped. Measure elapsed time from the first fit starting to the last fit finishing. Divide the number of fitted cycles by this interval in hours. Record this throughput separately from the full registration run's wall time. Host CPU and RAM availability can also limit overlap.
+5. Compare peak GPU memory, utilization, failed or retried tasks and the per-cycle profiles against the one-job run. Check corrected intensities and tile seams on the same channels. Stop increasing concurrency if memory runs low or a fit fails. Prefer the fastest repeatable setting with spare GPU memory. For similar results, use fewer jobs.
+
+The two-job default still needs validation on the 8 GB card. Repeat the one-job check before fitting all tiles (`--basicpy_max_tiles 0`) on larger slides.
 
 ## Validation
 

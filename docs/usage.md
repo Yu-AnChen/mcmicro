@@ -148,7 +148,7 @@ Running with `--prelude` is recommended as a first run to ensure your sample/mar
 
 #### Illumination Correction
 
-Use `--illumination basicpy` to estimate flat-field profiles separately for each cycle. ASHLAR applies the profiles to the raw tiles during mosaic assembly. To enable sampling, run multiple channels concurrently or reuse a saved profile pair, see [Orion illumination correction](orion-illumination.md).
+Use `--illumination basicpy` to estimate flat-field profiles separately for each cycle. ASHLAR applies the profiles to the raw tiles during mosaic assembly. In GPU mode, `--basicpy_gpu_jobs` limits concurrent cycle fits to two by default. See [Orion illumination correction](orion-illumination.md) for the Athena benchmark, sampling, CPU workers and profile reuse.
 
 #### Registration
 

@@ -127,6 +127,12 @@
                     "default": "cpu",
                     "description": "Compute device for the native reader. GPU requires a compatible image and executor."
                 },
+                "basicpy_gpu_jobs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 2,
+                    "description": "Maximum number of concurrent BaSiCPy cycle fits per Nextflow run in gpu or auto mode. CPU mode is unaffected."
+                },
                 "basicpy_working_size": {
                     "type": "integer",
                     "minimum": 2,
