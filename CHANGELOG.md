@@ -9,6 +9,8 @@ Initial release of nf-core/mcmicro, created with the [nf-core](https://nf-co.re/
 
 ### `Added`
 
+- Faster antialiased downsampling of 8-bit and 16-bit tiles in the native Orion BaSiCPy reader.
+
 ### `Fixed`
 
 ### `Dependencies`

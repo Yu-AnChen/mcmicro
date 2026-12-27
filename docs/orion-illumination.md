@@ -15,6 +15,16 @@ The workflow keeps images and profiles together in numeric cycle order. After th
 
 With `--basicpy_reader auto`, files ending in `.pysed.ome.tif` use the native reader. It expects a single OME-TIFF with at least two equal-sized fields, one Image per field, one Z and time point, unsigned grayscale planes and unambiguous TiffData mappings. Use `--basicpy_reader tifffile` for other compatible OME-TIFFs. Auto mode keeps the original Bio-Formats wrapper for other filenames. If mapping fails, check the OME metadata or explicitly choose `--basicpy_reader bioformats` with the default CPU, tile, size and worker settings.
 
+The native reader reduces each plane on the CPU before either CPU or GPU fitting. For 8-bit and 16-bit unsigned images at least twice the working size on both axes, it combines Gaussian antialiasing with linear interpolation. It reuses the same weights across fields and channels and computes only the output samples. This keeps the pixel centres, reflected boundaries and intensity range of the original scikit-image resize. Floating-point summation order can differ. Images already at the working size skip interpolation, and other shapes and types use scikit-image.
+
+This optimization requires no new flags or tile sampling. The full-resolution output dimensions, channel order and correction settings stay the same. An all-zero dark field is written directly. To check a slide, compare the decoded FFP and DFP planes with the previous version using identical inputs, working size and field selection. Use separate output directories and omit `-resume` when timing both runs.
+
+To isolate resizing, run the following command in the native reader environment. It checks up to 32 evenly spaced planes against scikit-image after conversion to the float32 fitting precision. It reports median time per plane excluding decoding, fitting and output. The plane limit here applies only to the benchmark.
+
+```bash
+python tests/orion/benchmark_resize.py slide.pysed.ome.tif --working-size 128 --planes 32
+```
+
 For a large slide, first try two workers with all fields. If reading and fitting all fields dominates the run, compare a representative subset against the full fit.
 
 ```bash

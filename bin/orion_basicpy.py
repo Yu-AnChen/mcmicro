@@ -5,6 +5,7 @@ import argparse
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from importlib.metadata import version
 from pathlib import Path
 from threading import RLock
@@ -12,9 +13,60 @@ from xml.etree import ElementTree as ET
 
 import numpy as np
 import tifffile
+from scipy.sparse import csr_matrix
 from skimage.transform import resize
 
 log = logging.getLogger("orion_basicpy")
+
+
+@lru_cache(maxsize=8)
+def _reduction_matrix(length, size):
+    """Combine skimage's Gaussian antialiasing and linear sampling for one axis."""
+    scale = length / size
+    sigma = (scale - 1) / 2
+    radius = int(4 * sigma + 0.5)  # scipy.ndimage.gaussian_filter default truncation
+    offsets = np.arange(-radius, radius + 1)
+    kernel = np.exp(-0.5 / sigma**2 * offsets**2)
+    kernel /= kernel.sum()
+
+    # Sample at output pixel centres (grid_mode=True). Each output uses a
+    # weighted sum of the kernels at its two neighbouring input pixels.
+    centres = (np.arange(size) + 0.5) * scale - 0.5
+    left = np.floor(centres).astype(np.intp)
+    fraction = (centres - left)[:, None]
+    weights = np.zeros((size, kernel.size + 1))
+    weights[:, :-1] = (1 - fraction) * kernel
+    weights[:, 1:] += fraction * kernel
+
+    # skimage's reflect mode mirrors about the edge pixel without repeating it.
+    # CSR construction sums taps that reflect onto the same input pixel.
+    period = 2 * (length - 1)
+    indices = (left[:, None] + np.arange(-radius, radius + 2)) % period
+    indices = np.minimum(indices, period - indices)
+    rows = np.repeat(np.arange(size), weights.shape[1])
+    return csr_matrix((weights.ravel(), (rows, indices.ravel())), shape=(size, length))
+
+
+def reduce_tile(tile, size):
+    """Resize an unsigned plane for fitting, reusing weights across fields and channels."""
+    h, w = tile.shape
+    if h == w == size:
+        return tile
+    if min(h, w) < 2 * size or tile.dtype not in (np.uint8, np.uint16):
+        return resize(tile, (size, size), preserve_range=True)
+
+    # Keep float64 precision until assignment to the float32 fitting stack.
+    # Reduce height first so only the smaller intermediate needs transposing.
+    reduced = _reduction_matrix(h, size) @ tile
+    result = (_reduction_matrix(w, size) @ reduced.T).T
+    return np.clip(result, tile.min(), tile.max(), out=result)
+
+
+def expand_profile(profile, shape):
+    """Avoid interpolating the all-zero dark field when estimation is disabled."""
+    if not profile.any():
+        return np.zeros(shape, dtype=np.float32)
+    return resize(profile, shape).astype(np.float32, copy=False)
 
 
 def read_layout(tif):
@@ -122,8 +174,7 @@ def fit_channel(channel, tif, pages, shape, lock, args, backend):
         if page.shape != shape or page.dtype.kind != "u":
             raise ValueError(f"Expected grayscale integer planes of shape {shape}")
         tile = page.asarray(maxworkers=1, lock=lock)
-        # Match BaSiCPy 1.2's skimage_dask path, including its preserve_range.
-        data[i] = resize(tile, (size, size), preserve_range=True)
+        data[i] = reduce_tile(tile, size)
         del tile
     if not data.any():
         raise ValueError(f"All sampled tiles are zero in channel {channel + 1}")
@@ -179,7 +230,7 @@ def run(args):
     args.output.mkdir(parents=True, exist_ok=True)
     for i, suffix in enumerate(("ffp", "dfp")):
         path = args.output / f"{args.prefix}-{suffix}.ome.tif"
-        planes = (resize(pair[i], (h, w)).astype(np.float32, copy=False) for pair in profiles)
+        planes = (expand_profile(pair[i], (h, w)) for pair in profiles)
         tifffile.imwrite(
             path,
             planes,

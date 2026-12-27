@@ -11,9 +11,58 @@ from unittest.mock import patch
 
 import numpy as np
 import tifffile
+from skimage.transform import resize
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bin"))
 import orion_basicpy as bp
+
+
+class ResizeTests(unittest.TestCase):
+    def test_reduction_matches_antialiased_resize(self):
+        rng = np.random.default_rng(37)
+        for shape, size in [
+            ((64, 64), 32),  # 2x cutoff and half-pixel centres
+            ((513, 769), 128),  # fractional scales on both axes
+            ((384, 640), 128),  # odd integer scales
+            ((1024, 1024), 128),
+            ((17, 31), 2),  # kernel reflects at both borders
+        ]:
+            for dtype in (np.uint8, np.uint16):
+                with self.subTest(shape=shape, size=size, dtype=dtype):
+                    tile = rng.integers(0, np.iinfo(dtype).max, shape, dtype=dtype)
+                    expected = resize(tile, (size, size), preserve_range=True)
+                    with patch.object(bp, "resize", side_effect=AssertionError("unexpected fallback")):
+                        actual = bp.reduce_tile(tile, size)
+                    np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-10)
+                    np.testing.assert_array_equal(actual.astype("f4"), expected.astype("f4"))
+
+    def test_borders_aliasing_and_intensity_range(self):
+        impulse = np.zeros((87, 111), dtype=np.uint16)
+        impulse[0, 0] = impulse[-1, -2] = 65535
+        checker = (np.indices(impulse.shape).sum(axis=0) % 2 * 65535).astype(np.uint16)
+        for tile in (impulse, checker, np.full_like(impulse, 65535), np.zeros_like(impulse)):
+            expected = resize(tile, (16, 16), preserve_range=True)
+            actual = bp.reduce_tile(tile, 16)
+            np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-10)
+            self.assertGreaterEqual(actual.min(), tile.min())
+            self.assertLessEqual(actual.max(), tile.max())
+
+    def test_identity_and_reference_fallback(self):
+        for shape, dtype in [((8, 8), "u2"), ((4, 17), "u2"), ((10, 9), "u1"), ((33, 33), "u4")]:
+            tile = np.arange(np.prod(shape), dtype=dtype).reshape(shape)
+            with patch.object(bp, "_reduction_matrix", side_effect=AssertionError("unexpected reduction")):
+                actual = bp.reduce_tile(tile, 8)
+            np.testing.assert_array_equal(actual, resize(tile, (8, 8), preserve_range=True))
+
+    def test_expand_zero_and_nonzero_profiles(self):
+        shape = (65, 73)
+        profile = np.zeros((8, 8), dtype=np.float32)
+        with patch.object(bp, "resize", side_effect=AssertionError("unexpected interpolation")):
+            expanded = bp.expand_profile(profile, shape)
+        self.assertEqual(expanded.dtype, np.float32)
+        np.testing.assert_array_equal(expanded, np.zeros(shape))
+        profile[0, 1] = 5
+        np.testing.assert_array_equal(bp.expand_profile(profile, shape), resize(profile, shape))
 
 
 class SelectionTests(unittest.TestCase):
