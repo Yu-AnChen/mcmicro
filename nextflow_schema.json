@@ -88,6 +88,67 @@
                     "enum": ["basicpy"],
                     "description": "input that defines type of illumination correction to be performed"
                 },
+                "basicpy_reader": {
+                    "type": "string",
+                    "enum": ["auto", "bioformats", "tifffile"],
+                    "default": "auto",
+                    "description": "Use the native reader for .pysed.ome.tif in auto mode, or select a reader explicitly."
+                },
+                "basicpy_max_tiles": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "not": {
+                        "const": 1
+                    },
+                    "default": 0,
+                    "description": "Maximum number of raw fields per cycle. Use 0 for all fields, or at least 2 to sample."
+                },
+                "basicpy_sampling": {
+                    "type": "string",
+                    "enum": ["stratified", "random"],
+                    "default": "stratified",
+                    "description": "Choose fields using spatial strata or uniform random sampling."
+                },
+                "basicpy_seed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Random seed shared across channels for field selection."
+                },
+                "basicpy_workers": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 1,
+                    "description": "Maximum concurrent channel fits within a CPU task."
+                },
+                "basicpy_device": {
+                    "type": "string",
+                    "enum": ["cpu", "auto", "gpu"],
+                    "default": "cpu",
+                    "description": "Compute device for the native reader. GPU requires a compatible image and executor."
+                },
+                "basicpy_gpu_jobs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 2,
+                    "description": "Maximum number of concurrent BaSiCPy cycle fits per Nextflow run in gpu or auto mode. CPU mode is unaffected."
+                },
+                "basicpy_working_size": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "default": 128,
+                    "description": "Square working image width used in each field fit."
+                },
+                "basicpy_darkfield": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Also estimate dark fields for illumination correction."
+                },
+                "basicpy_reuse_profiles": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Use explicitly supplied, matching dfp/ffp pairs instead of refitting those cycles."
+                },
                 "tma_dearray": {
                     "type": "boolean",
                     "description": "If the sample is a tissue microarray (TMA), set this to 'true' to generate a separate output for each tissue core for pipeline steps beginning with cell segmentation. This also tends to speed up processing and reduce RAM usage."

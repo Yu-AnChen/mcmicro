@@ -15,12 +15,8 @@ nextflow_process {
                 """
                 input[0] = [
                                 [ id:'test_all' ],
-                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-cycle1.ome.tif', checkIfExists: true)
-                ]
-                input[1] = [
-                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-dfp.ome.tif', checkIfExists: true)
-                ]
-                input[2] = [
+                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-cycle1.ome.tif', checkIfExists: true),
+                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-dfp.ome.tif', checkIfExists: true),
                                 file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-ffp.ome.tif', checkIfExists: true)
                 ]
                 """
@@ -43,10 +39,9 @@ nextflow_process {
                 """
                 input[0] = [
                                 [ id:'test_1' ],
-                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-cycle1.ome.tif', checkIfExists: true)
+                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-cycle1.ome.tif', checkIfExists: true),
+                                [], []
                 ]
-                input[1] = []
-                input[2] = []
                 """
             }
         }
@@ -72,10 +67,9 @@ nextflow_process {
                                     file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-cycle2.ome.tif', checkIfExists: true),
                                     file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-cycle3.ome.tif', checkIfExists: true)
 
-                                ]
+                                ],
+                                [], []
                 ]
-                input[1] = []
-                input[2] = []
                 """
             }
         }
@@ -101,12 +95,8 @@ nextflow_process {
                                     file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-cycle2.ome.tif', checkIfExists: true),
                                     file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-cycle3.ome.tif', checkIfExists: true)
 
-                                ]
-                ]
-                input[1] = [
-                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-dfp.ome.tif', checkIfExists: true)
-                ]
-                input[2] = [
+                                ],
+                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-dfp.ome.tif', checkIfExists: true),
                                 file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-ffp.ome.tif', checkIfExists: true)
                 ]
                 """
@@ -131,12 +121,8 @@ nextflow_process {
                 """
                 input[0] = [
                                 [ id:'test_all' ],
-                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-cycle1.ome.tif', checkIfExists: true)
-                ]
-                input[1] = [
-                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-dfp.ome.tif', checkIfExists: true)
-                ]
-                input[2] = [
+                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-cycle1.ome.tif', checkIfExists: true),
+                                file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-dfp.ome.tif', checkIfExists: true),
                                 file(params.modules_testdata_base_path + 'imaging/ome-tiff/cycif-tonsil-ffp.ome.tif', checkIfExists: true)
                 ]
                 """

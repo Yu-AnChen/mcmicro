@@ -8,9 +8,7 @@ process ASHLAR {
         'biocontainers/ashlar:1.18.0--pyhdfd78af_0' }"
 
     input:
-    tuple val(meta), path(images, stageAs: 'image*/*')
-    path(opt_dfp, stageAs: 'dfp*/*')
-    path(opt_ffp, stageAs: 'ffp*/*')
+    tuple val(meta), path(images, stageAs: 'image*/*'), path(opt_dfp, stageAs: 'dfp*/*'), path(opt_ffp, stageAs: 'ffp*/*')
 
     output:
     tuple val(meta), path("*.ome.tif"), emit: tif
@@ -22,8 +20,12 @@ process ASHLAR {
     script:
     def args          = task.ext.args           ?: ''
     def prefix        = task.ext.prefix         ?: "${meta.id}"
-    def dfp           = opt_dfp                 ? "--dfp ${opt_dfp}" : ""
-    def ffp           = opt_ffp                 ? "--ffp ${opt_ffp}" : ""
+    def staged        = { files ->
+        (files instanceof List ? files : [files]).collect { f -> "'" + f.toString().replace("'", "'\\''") + "'" }.join(" ")
+    }
+    def outfile       = staged("${prefix}.ome.tif")
+    def dfp           = opt_dfp                 ? "--dfp ${staged(opt_dfp)}" : ""
+    def ffp           = opt_ffp                 ? "--ffp ${staged(opt_ffp)}" : ""
     def num_files     = images instanceof List  ? images.size()      : 1
     def opt_dfp_size  = opt_dfp instanceof List ? opt_dfp.size()     : 1
     def opt_ffp_size  = opt_ffp instanceof List ? opt_ffp.size()     : 1
@@ -36,10 +38,11 @@ process ASHLAR {
     """
     export JAVA_TOOL_OPTIONS='-XX:+PerfDisableSharedMem'
 
-    rcashlar-orion \\
-        --output-path ${prefix}.ome.tif \\
-        ${images} \\
-        ${args}
+    orion_ashlar.py \\
+        --output ${outfile} \\
+        --images ${staged(images)} \\
+        ${dfp} ${ffp} \\
+        -- ${args}
 
     python3 -c "
     import tifffile, re, sys
@@ -53,7 +56,7 @@ process ASHLAR {
     with open(filename, 'r+b') as f:
         f.seek(xml_offset)
         f.write(new_xml.encode())
-    " ${prefix}.ome.tif
+    " ${outfile}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -75,7 +78,7 @@ process ASHLAR {
     """
     export JAVA_TOOL_OPTIONS='-XX:+PerfDisableSharedMem'
 
-    touch ${prefix}.ome.tif
+    touch "${prefix}.ome.tif"
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

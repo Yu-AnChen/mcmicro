@@ -10,7 +10,7 @@ include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pi
 include { UPDATE_FROM_OME        } from '../subworkflows/local/update_from_ome'
 include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_mcmicro_pipeline'
 include { MULTIQC                } from '../modules/nf-core/multiqc/main'
-include { BASICPY                } from '../modules/nf-core/basicpy/main'
+include { ORION_ILLUMINATION     } from '../subworkflows/local/orion_illumination/main'
 include { ASHLAR                 } from '../modules/nf-core/ashlar/main'
 include { BACKSUB                } from '../modules/nf-core/backsub/main'
 include { CELLPOSE               } from '../modules/nf-core/cellpose/main'
@@ -109,20 +109,8 @@ workflow MCMICRO {
             ch_samplesheet.dump(tag: "ch_samplesheet")
             ch_markersheet.dump(tag: "ch_markersheet")
 
-            //
-            // MODULE: BASICPY
-            //
-            if (params.illumination == 'basicpy') {
-                ch_samplesheet
-                    .map{ meta, image_tiles, dfp, ffp -> [meta, image_tiles] }
-                    .dump(tag: 'BASICPY in')
-                    | BASICPY
-                ch_versions = ch_versions.mix(BASICPY.out.versions)
-                ch_samplesheet = ch_samplesheet
-                    .map{ meta, image_tiles, dfp, ffp -> [meta, image_tiles] }
-                    .join(BASICPY.out.profiles)
-                    .dump(tag: 'ch_samplesheet (after BASICPY)')
-            }
+            ORION_ILLUMINATION(ch_samplesheet)
+            ch_versions = ch_versions.mix(ORION_ILLUMINATION.out.versions)
 
             // Barrier: wait for all PRELUDE and EXTRACT_MARKERS tasks to finish
             // before launching any ASHLAR task, to avoid I/O contention on the SSD.
@@ -130,22 +118,10 @@ workflow MCMICRO {
                 ? PRELUDE.out.output_file_xml.collect().map { true }
                 : PRELUDE.out.output_file_xml.mix(EXTRACT_MARKERS.out.csv).collect().map { true }
 
-            ch_samplesheet
-                .map{ meta, image_tiles, dfp, ffp ->
-                    [meta.subMap('id', 'pixel_size'), [meta.cycle_number, image_tiles, dfp, ffp]]
-                }
-                // FIXME: pass groupTuple size: from samplesheet cycle count
-                .groupTuple(sort: { a, b -> a[0] <=> b[0] } )
-                .map{ meta, cycles -> [meta, *cycles.collect{ it[1..-1] }.transpose()]}
+            ORION_ILLUMINATION.out.slides
                 .combine(ch_metadata_barrier)
-                .map{ meta, images, dfps, ffps, _ -> [meta, images, dfps, ffps] }
+                .map { meta, images, dfps, ffps, _ -> tuple(meta, images, dfps, ffps) }
                 .dump(tag: 'ASHLAR in')
-                // flatten() handles list of empty-lists, turning it into a single empty list.
-                .multiMap{ meta, images, dfps, ffps ->
-                    images: [meta, images]
-                    dfps: dfps.flatten()
-                    ffps: ffps.flatten()
-                }
                 | ASHLAR
             ch_versions = ch_versions.mix(ASHLAR.out.versions)
 
